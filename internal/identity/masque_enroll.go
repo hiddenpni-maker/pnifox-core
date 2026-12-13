@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"time"
 
 	"ir.pnifox/pnifox-core/internal/antidpi"
 )

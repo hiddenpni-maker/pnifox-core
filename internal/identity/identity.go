@@ -179,14 +179,17 @@ func effectiveEnrollFragmentConfig(cfg antidpi.FragmentConfig) antidpi.FragmentC
 	out := cfg
 	out.Enabled = true
 	out.TLSRecordSplit = true
-	if out.MinChunk <= 0 || out.MinChunk > 12 {
-		out.MinChunk = 8
+	if out.MinBytes <= 0 || out.MinBytes > 12 {
+		out.MinBytes = 8
 	}
-	if out.MaxChunk < out.MinChunk || out.MaxChunk > 24 {
-		out.MaxChunk = 20
+	if out.MaxBytes < out.MinBytes || out.MaxBytes > 24 {
+		out.MaxBytes = 20
 	}
-	if out.MaxDelayMs <= 0 || out.MaxDelayMs > 10 {
-		out.MaxDelayMs = 6
+	if out.DelayMin <= 0 || out.DelayMin > 5*time.Millisecond {
+		out.DelayMin = 2 * time.Millisecond
+	}
+	if out.DelayMax < out.DelayMin || out.DelayMax > 10*time.Millisecond {
+		out.DelayMax = 6 * time.Millisecond
 	}
 	return out
 }
