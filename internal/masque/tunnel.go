@@ -58,6 +58,8 @@ type Config struct {
 	STUNPreamble   antidpi.STUNPreambleConfig
 	FragConfig     antidpi.FragmentConfig
 	ConnectTimeout time.Duration
+	// CustomTCPDial optionally overrides the TCP dialer for MASQUE HTTP/2 (used by MASQUE-in-MASQUE).
+	CustomTCPDial  func(ctx context.Context, network, addr string) (net.Conn, error)
 	Logf           func(format string, args ...any)
 }
 

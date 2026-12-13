@@ -26,7 +26,7 @@ import (
 	"ir.pnifox/pnifox-core/internal/tunnel"
 )
 
-const CoreVersion = "pnifox-core v0.7.0"
+const CoreVersion = "pnifox-core v0.8.0-beta.1"
 
 type exitFlagList []string
 
@@ -58,6 +58,9 @@ func main() {
 	masqueEndpoint := flag.String("masque-endpoint", "", "Optional manual Cloudflare MASQUE UDP endpoint (e.g. 162.159.198.1:443)")
 	masqueSNI := flag.String("masque-sni", identity.DefaultMasqueSNI, "SNI host for native MASQUE handshake")
 	masqueTransport := flag.String("masque-transport", "auto", "Native MASQUE transport: auto (H3->H2 fallback) | h3 | h2")
+	enableMiM := flag.Bool("mim", false, "Enable native Go MASQUE-in-MASQUE (double-hop) for standalone clean foreign IP without Opera/Psiphon")
+	mimEndpoint := flag.String("mim-endpoint", "", "Optional Cloudflare MASQUE TCP/443 endpoint for inner MiM hop (e.g. 162.159.199.2:443)")
+	mimIdentityPath := flag.String("mim-identity", "", "Optional separate identity JSON path for inner MiM hop (defaults to <identity>-mim.json)")
 	stunPreamble := flag.Bool("stun-preamble", true, "Send RFC 5389 STUN Binding Requests before QUIC Initial packets to bypass UDP DPI")
 	handshakeVia := flag.String("handshake-via", "", "Optional SOCKS5 UDP proxy (host:port) for initial QUIC handshake before migrating to direct internet")
 	bindAddr := flag.String("bind", "127.0.0.1:10820", "Local SOCKS5 bind address")
@@ -90,6 +93,9 @@ func main() {
 	whyDomain := flag.String("domain", "", "Target domain or IP to inspect in --mode why")
 	controlBind := flag.String("control-bind", "", "Optional localhost authenticated HTTP control API (e.g. 127.0.0.1:10830) for /status and /override")
 	flag.Parse()
+	if *enableMiM && !*nativeMasque {
+		*nativeMasque = true
+	}
 
 	if *showVersion {
 		fmt.Println(CoreVersion)
@@ -279,6 +285,29 @@ func main() {
 		fmt.Printf("=== NATIVE PNIFOX MASQUE (%s) RESULT ===\n", strings.ToUpper(mt.ActiveTransport()))
 		fmt.Printf("  warp=%s  ip=%s  colo=%s  loc=%s  rtt=%dms\n",
 			traceRes.Warp, traceRes.IP, traceRes.Colo, traceRes.Loc, traceRes.RTT.Milliseconds())
+		if *enableMiM {
+			innerPath := strings.TrimSpace(*mimIdentityPath)
+			if innerPath == "" {
+				innerPath = masque.DefaultMiMIdentityPath(*identityPath)
+			}
+			if *resetIdentity {
+				_ = identity.Reset(innerPath)
+			}
+			log.Printf("[*] connecting native MASQUE-in-MASQUE (inner H2 via outer %s)...", strings.ToUpper(mt.ActiveTransport()))
+			mimMT, mimErr := masque.ConnectMiM(ctx, mt, innerPath, *zeroTrustJWT, *mimEndpoint, *masqueSNI, log.Printf)
+			if mimErr != nil {
+				log.Fatalf("[-] native MASQUE-in-MASQUE connect failed: %v", mimErr)
+			}
+			defer mimMT.Close()
+			log.Printf("[*] probing https://1.1.1.1/cdn-cgi/trace through inner MASQUE-in-MASQUE tunnel...")
+			mimTrace, tErr := mimMT.ProbeTrace(ctx)
+			if tErr != nil {
+				log.Fatalf("[-] MiM trace probe failed: %v", tErr)
+			}
+			fmt.Printf("=== NATIVE PNIFOX MASQUE-IN-MASQUE (CLEAN FOREIGN IP) RESULT ===\n")
+			fmt.Printf("  warp=%s  ip=%s  colo=%s  loc=%s  rtt=%dms\n",
+				mimTrace.Warp, mimTrace.IP, mimTrace.Colo, mimTrace.Loc, mimTrace.RTT.Milliseconds())
+		}
 
 	default:
 		if *autoPilotOnStart {
@@ -317,7 +346,7 @@ func main() {
 
 		smartRouter := &router.SmartRouter{
 			BypassIran:            *bypassIran,
-			HasCleanExit:          cleanPool != nil || strictCleanAddr != "",
+			HasCleanExit:          cleanPool != nil || strictCleanAddr != "" || *enableMiM,
 			GlobalCleanExit:       *globalCleanExit,
 			ExtraCleanHosts:       extraStrictDomains,
 			ExtraStrictCleanHosts: extraStrictDomains,
@@ -343,7 +372,11 @@ func main() {
 		}
 
 		var nativeMasquePtr atomic.Pointer[masque.ManagedTunnel]
+		var nativeMiMPtr atomic.Pointer[masque.ManagedTunnel]
 		defer func() {
+			if mimMT := nativeMiMPtr.Load(); mimMT != nil {
+				_ = mimMT.Close()
+			}
 			if mt := nativeMasquePtr.Load(); mt != nil {
 				_ = mt.Close()
 			}
@@ -392,6 +425,35 @@ func main() {
 						if mErr == nil {
 							nativeMasquePtr.Store(mt)
 							log.Printf("[+] native Go MASQUE (%s) + STUN engine ACTIVE (zero Aether dependency)", strings.ToUpper(mt.ActiveTransport()))
+							if *enableMiM {
+								go func(outer *masque.ManagedTunnel) {
+									innerPath := strings.TrimSpace(*mimIdentityPath)
+									if innerPath == "" {
+										innerPath = masque.DefaultMiMIdentityPath(*identityPath)
+									}
+									if *resetIdentity {
+										_ = identity.Reset(innerPath)
+									}
+									mimBackoff := 3 * time.Second
+									for mimAttempt := 1; ctx.Err() == nil; mimAttempt++ {
+										mimMT, mimErr := masque.ConnectMiM(ctx, outer, innerPath, *zeroTrustJWT, *mimEndpoint, *masqueSNI, log.Printf)
+										if mimErr == nil {
+											nativeMiMPtr.Store(mimMT)
+											log.Printf("[+] native Go MASQUE-in-MASQUE (H2-over-%s) Clean Foreign-IP Exit ACTIVE (standalone)", strings.ToUpper(outer.ActiveTransport()))
+											return
+										}
+										log.Printf("[-] native MASQUE-in-MASQUE connect failed (attempt %d): %v (retrying in %s)", mimAttempt, mimErr, mimBackoff)
+										select {
+										case <-ctx.Done():
+											return
+										case <-time.After(mimBackoff):
+										}
+										if mimBackoff < 60*time.Second {
+											mimBackoff *= 2
+										}
+									}
+								}(mt)
+							}
 							return
 						}
 						log.Printf("[-] native MASQUE connect failed (attempt %d): %v (retrying in %s)", attempt, mErr, backoff)
@@ -489,7 +551,7 @@ func main() {
 			// fall back to TCP/443 over Opera/Psiphon Clean Exit (no WARP IR IP leak),
 			// while allowing all VoIP/WebRTC/Telegram Voice Call/Gaming UDP ports through MASQUE.
 			if _, portStr, err := net.SplitHostPort(addr); err == nil && portStr == "443" {
-				if (cleanPool != nil || strictCleanAddr != "") &&
+				if (cleanPool != nil || strictCleanAddr != "" || *enableMiM) &&
 					(*globalCleanExit || smartRouter.IsExplicitCleanExit(addr) || smartRouter.IsStrictCleanExit(addr)) {
 					return nil, fmt.Errorf("udp/443 quic blocked to preserve clean foreign tcp exit")
 				}
@@ -713,6 +775,32 @@ func main() {
 					}
 					fastCount.Add(1)
 					return dialFast(dctx, addr)
+				}
+				if *enableMiM {
+					mimMT := nativeMiMPtr.Load()
+					if mimMT == nil {
+						waitDeadline := time.Now().Add(6 * time.Second)
+						for mimMT == nil && time.Now().Before(waitDeadline) && dctx.Err() == nil {
+							select {
+							case <-dctx.Done():
+								return nil, dctx.Err()
+							case <-time.After(150 * time.Millisecond):
+								mimMT = nativeMiMPtr.Load()
+							}
+						}
+					}
+					if mimMT != nil {
+						conn, err := mimMT.DialContext(dctx, "tcp", addr)
+						if err == nil {
+							cleanCount.Add(1)
+							return conn, nil
+						}
+						if isStrictTarget || smartRouter.IsExplicitCleanExit(addr) {
+							return nil, fmt.Errorf("native MiM clean exit failed (fail-closed, no WARP IR leak): %w", err)
+						}
+					} else if isStrictTarget || smartRouter.IsExplicitCleanExit(addr) {
+						return nil, fmt.Errorf("native MiM clean exit not ready yet (fail-closed, no WARP IR leak)")
+					}
 				}
 				fastCount.Add(1)
 				return dialFast(dctx, addr)

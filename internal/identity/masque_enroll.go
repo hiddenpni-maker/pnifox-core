@@ -233,6 +233,57 @@ func EnsureMasqueEnrolledWithProxy(ctx context.Context, path, zeroTrustJWT strin
 	return enrolled, nil
 }
 
+// EnsureMasqueEnrolledViaDialer loads an existing MASQUE identity from path, or registers and
+// enrolls a fresh device exclusively through customDial (used by MASQUE-in-MASQUE to enroll the
+// inner identity via the outer MASQUE tunnel).
+func EnsureMasqueEnrolledViaDialer(ctx context.Context, path, zeroTrustJWT string, customDial DialContextFunc) (*Identity, error) {
+	if customDial == nil {
+		return nil, errors.New("ensure masque via dialer: nil customDial")
+	}
+	noFrag := antidpi.FragmentConfig{Enabled: false}
+	if existing, err := Load(path); err == nil && existing != nil {
+		if existing.MasqueEnrolled && existing.IPv4 != "" && existing.MasqueKeyPEM != "" {
+			return existing, nil
+		}
+		if existing.DeviceID != "" && existing.Token != "" {
+			enrolled, enrollErr := EnrollMasqueWithDialer(ctx, DefaultMasqueAPIBase, existing, noFrag, customDial)
+			if enrollErr == nil {
+				_ = Save(path, enrolled)
+				return enrolled, nil
+			}
+			if isPermanentAuthOrNotFound(enrollErr) {
+				_ = Reset(path)
+			} else {
+				return nil, enrollErr
+			}
+		}
+	}
+
+	tryFullBase := func(apiBase string) (*Identity, error) {
+		fresh, err := RegisterFreshWithDialer(ctx, apiBase, zeroTrustJWT, noFrag, customDial)
+		if err != nil {
+			return nil, err
+		}
+		_ = Save(path, fresh)
+		return EnrollMasqueWithDialer(ctx, apiBase, fresh, noFrag, customDial)
+	}
+
+	enrolled, err := tryFullBase(DefaultMasqueAPIBase)
+	if err != nil {
+		if legEnrolled, legErr := tryFullBase(LegacyMasqueAPIBase); legErr == nil {
+			enrolled = legEnrolled
+			err = nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := Save(path, enrolled); err != nil {
+		return nil, fmt.Errorf("save masque identity: %w", err)
+	}
+	return enrolled, nil
+}
+
 func isPermanentAuthOrNotFound(err error) bool {
 	if err == nil {
 		return false
