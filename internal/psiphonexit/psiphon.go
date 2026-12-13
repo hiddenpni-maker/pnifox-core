@@ -220,9 +220,17 @@ func Start(ctx context.Context, cfg Config) (*Exit, error) {
 		return nil, errors.New("psiphon-exit: controller exited before establishing tunnel")
 	case <-waitTimer.C:
 		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
 		return nil, fmt.Errorf("psiphon-exit: timed out after %s waiting for foreign-IP tunnel", timeout)
 	case <-ctx.Done():
 		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
 		return nil, ctx.Err()
 	}
 }
