@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
+      - name: Sync Go Modules
+        run: go mod tidy
       - name: Run Go Unit Tests
         run: go test -race -v ./...
 
@@ -31,6 +33,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
+      - name: Sync Go Modules
+        run: go mod tidy
 
       - name: Cross-Compile Binaries
         shell: bash
@@ -42,7 +46,8 @@ jobs:
             local goos="$1" goarch="$2" goarm="$3" label="$4"
             local tmp="build/${label}"
             mkdir -p "$tmp"
-            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm"               go build -trimpath -ldflags="-s -w" -o "${tmp}/pnifox-core" ./cmd/pnifox-core
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
+              go build -trimpath -ldflags="-s -w" -o "${tmp}/pnifox-core" ./cmd/pnifox-core
             cp LICENSE NOTICE TRADEMARK.md "${tmp}/"
             tar -C "$tmp" -czf "dist/pnifox-core-${label}.tar.gz" pnifox-core LICENSE NOTICE TRADEMARK.md
           }
@@ -61,7 +66,8 @@ jobs:
 
           # Windows
           mkdir -p build/windows-amd64
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64             go build -trimpath -ldflags="-s -w" -o build/windows-amd64/pnifox-core.exe ./cmd/pnifox-core
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+            go build -trimpath -ldflags="-s -w" -o build/windows-amd64/pnifox-core.exe ./cmd/pnifox-core
           cp LICENSE NOTICE TRADEMARK.md scripts/run-pnifox-core.bat scripts/run-pnifox-core-mim.bat build/windows-amd64/
           (cd build/windows-amd64 && zip -q ../../dist/pnifox-core-windows-amd64.zip pnifox-core.exe run-pnifox-core.bat run-pnifox-core-mim.bat LICENSE NOTICE TRADEMARK.md)
 
