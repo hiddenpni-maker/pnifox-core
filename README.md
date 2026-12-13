@@ -38,7 +38,7 @@
 </div>
 
 <p align="center">
-  <strong>Zero-server, single-binary censorship circumvention engine</strong> built around pure Go (`gVisor` TUN + `quic-go` MASQUE H3/STUN + embedded `psiphon-tunnel-core`), powering <a href="https://github.com/hiddenpni-maker/pni-vpn"><strong>pnifox (`pni-vpn`)</strong></a> and usable standalone on desktops, servers, Android/Termux, and OpenWrt routers.
+  <strong>Zero-server, single-binary censorship circumvention engine</strong> built around pure Go (<code>gVisor</code> TUN + <code>quic-go</code> MASQUE H3/STUN + embedded <code>psiphon-tunnel-core</code>), powering <a href="https://github.com/hiddenpni-maker/pni-vpn"><strong>pnifox (<code>pni-vpn</code>)</strong></a> and usable standalone on desktops, servers, Android/Termux, and OpenWrt routers.
 </p>
 
 <p align="center">
