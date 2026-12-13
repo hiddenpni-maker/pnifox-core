@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 96" width="1200" height="96" role="img" aria-label="pnifox-core Footer">
+  <defs>
+    <linearGradient id="cfWave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00add8" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ff6b2b" stop-opacity="0.75"/>
+    </linearGradient>
+    <clipPath id="cfClip"><rect x="2" y="2" width="1196" height="92" rx="16"/></clipPath>
+  </defs>
+  <g clip-path="url(#cfClip)">
+    <rect width="1200" height="96" fill="#070e1c"/>
+    <path d="M0 76 Q 300 50 600 72 T 1200 68" fill="none" stroke="url(#cfWave)" stroke-width="2"/>
+    <text x="600" y="36" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="800" fill="#ffffff">pnifox-core v1.0.1 · Standalone Open-Source Engine by PNIFOX (@otaqe_pni)</text>
+    <text x="600" y="59" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#cbd5e1">AGPL-3.0-only · Preserve LICENSE &amp; NOTICE · GUI Suite: github.com/hiddenpni-maker/pni-vpn</text>
+  </g>
+  <rect x="2" y="2" width="1196" height="92" rx="16" fill="none" stroke="#1e293b" stroke-width="1.3"/>
+</svg>
