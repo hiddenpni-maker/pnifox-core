@@ -217,22 +217,41 @@ func dialCloudflareAPITLS(ctx context.Context, network, addr string, fragCfg ant
 	raceCtx, cancel := context.WithTimeout(ctx, 9*time.Second)
 	defer cancel()
 
+	type dialAttempt struct {
+		target   string
+		fragment bool
+	}
+	var attempts []dialAttempt
+	if isCloudflareAPI {
+		// Race BOTH plain TLS and TLS Record Split in parallel:
+		// - On ISPs that drop fragmented ClientHello (like Auto-Pilot DIRECT_FAST), plain TLS wins in ~180ms.
+		// - On ISPs that DPI-block plain api.cloudflareclient.com SNI, fragmented TLS Record Split wins.
+		for _, t := range targets {
+			attempts = append(attempts, dialAttempt{target: t, fragment: false})
+			attempts = append(attempts, dialAttempt{target: t, fragment: true})
+		}
+	} else {
+		for _, t := range targets {
+			attempts = append(attempts, dialAttempt{target: t, fragment: false})
+		}
+	}
+
 	type res struct {
 		conn net.Conn
 		err  error
 	}
-	ch := make(chan res, len(targets))
-	for _, t := range targets {
-		target := t
+	ch := make(chan res, len(attempts))
+	for _, a := range attempts {
+		att := a
 		go func() {
 			d := &net.Dialer{Timeout: 5 * time.Second}
-			rawConn, dialErr := d.DialContext(raceCtx, "tcp", target)
+			rawConn, dialErr := d.DialContext(raceCtx, "tcp", att.target)
 			if dialErr != nil {
 				ch <- res{err: dialErr}
 				return
 			}
 			wrapped := rawConn
-			if isCloudflareAPI {
+			if att.fragment {
 				wrapped = antidpi.WrapFragmentConn(rawConn, effFrag)
 			}
 			tlsConn := tls.Client(wrapped, &tls.Config{
@@ -250,11 +269,11 @@ func dialCloudflareAPITLS(ctx context.Context, network, addr string, fragCfg ant
 	}
 
 	var lastErr error
-	for i := 0; i < len(targets); i++ {
+	for i := 0; i < len(attempts); i++ {
 		r := <-ch
 		if r.err == nil && r.conn != nil {
 			cancel()
-			remaining := len(targets) - 1 - i
+			remaining := len(attempts) - 1 - i
 			if remaining > 0 {
 				go func(rem int) {
 					for j := 0; j < rem; j++ {
