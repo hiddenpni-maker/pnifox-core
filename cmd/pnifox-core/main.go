@@ -30,7 +30,7 @@ import (
 	"ir.pnifox/pnifox-core/internal/tunnel"
 )
 
-const CoreVersion = "pnifox-core v1.0.0"
+const CoreVersion = "pnifox-core v1.0.1"
 
 type exitFlagList []string
 

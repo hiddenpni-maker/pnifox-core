@@ -192,8 +192,8 @@ func StartWithDevice(ctx context.Context, dev tun.Device, cfg Config) (*Engine, 
 		}
 		dstIP := r.ID().LocalAddress.String()
 		dstPort := r.ID().LocalPort
-		// Drop broadcast/multicast noise inside TUN.
-		if ip := net.ParseIP(dstIP); ip == nil || ip.IsMulticast() || ip.Equal(net.IPv4bcast) {
+		// Drop loopback, own TUN subnet, and broadcast/multicast noise inside TUN.
+		if ip := net.ParseIP(dstIP); ip == nil || ip.IsLoopback() || ip.IsMulticast() || ip.Equal(net.IPv4bcast) || strings.HasPrefix(dstIP, "198.18.") {
 			return
 		}
 		var wq waiter.Queue
@@ -399,6 +399,14 @@ func handleTCPFlow(
 	go copyPipe(clientConn, upstream)
 	select {
 	case <-done:
+		// One direction finished (half-close); allow up to 5s for the reverse direction to drain cleanly.
+		grace := time.NewTimer(5 * time.Second)
+		defer grace.Stop()
+		select {
+		case <-done:
+		case <-grace.C:
+		case <-ctx.Done():
+		}
 	case <-ctx.Done():
 	}
 }
