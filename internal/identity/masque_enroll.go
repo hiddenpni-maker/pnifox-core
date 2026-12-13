@@ -18,10 +18,13 @@ import (
 )
 
 const (
-	// DefaultMasqueAPIBase is the Cloudflare WARP API version supporting secp256r1 MASQUE enrollment.
-	DefaultMasqueAPIBase = "https://api.cloudflareclient.com/v0a4471"
-	// DefaultMasqueSNI is the official Cloudflare consumer MASQUE SNI.
-	DefaultMasqueSNI = "consumer-masque.cloudflareclient.com"
+	// DefaultMasqueAPIBase is Cloudflare's current WARP API hostname (since 2026.6.0),
+	// reachable on Cloudflare edges (104.24.4.6 / 104.18.0.6) even when api.cloudflareclient.com is SNI-blocked.
+	DefaultMasqueAPIBase = "https://api.devices.cloudflare.com/v0a4471"
+	// LegacyMasqueAPIBase is the fallback Cloudflare WARP API hostname.
+	LegacyMasqueAPIBase = "https://api.cloudflareclient.com/v0a4471"
+	// DefaultMasqueSNI uses www.cloudflare.com to avoid SNI blocks on consumer-masque.cloudflareclient.com.
+	DefaultMasqueSNI = "www.cloudflare.com"
 )
 
 // ExtractECDSAPublicKeySPKIB64 derives the base64-encoded PKIX (SPKI) DER public key
@@ -194,21 +197,30 @@ func EnsureMasqueEnrolledWithProxy(ctx context.Context, path, zeroTrustJWT strin
 		}
 	}
 
-	tryFull := func(d DialContextFunc) (*Identity, error) {
-		fresh, err := RegisterFreshWithDialer(ctx, DefaultMasqueAPIBase, zeroTrustJWT, fragCfg, d)
+	tryFullBase := func(apiBase string, d DialContextFunc) (*Identity, error) {
+		fresh, err := RegisterFreshWithDialer(ctx, apiBase, zeroTrustJWT, fragCfg, d)
 		if err != nil {
 			return nil, err
 		}
 		// Persist Step-1 identity immediately so retries resume at Step-2 PATCH
 		// instead of creating duplicate accounts and hitting Cloudflare rate limits.
 		_ = Save(path, fresh)
-		return EnrollMasqueWithDialer(ctx, DefaultMasqueAPIBase, fresh, fragCfg, d)
+		return EnrollMasqueWithDialer(ctx, apiBase, fresh, fragCfg, d)
 	}
 
-	enrolled, err := tryFull(nil)
+	enrolled, err := tryFullBase(DefaultMasqueAPIBase, nil)
+	if err != nil {
+		if legEnrolled, legErr := tryFullBase(LegacyMasqueAPIBase, nil); legErr == nil {
+			enrolled = legEnrolled
+			err = nil
+		}
+	}
 	if err != nil && proxyDial != nil {
-		if pEnrolled, pErr := tryFull(proxyDial); pErr == nil {
+		if pEnrolled, pErr := tryFullBase(DefaultMasqueAPIBase, proxyDial); pErr == nil {
 			enrolled = pEnrolled
+			err = nil
+		} else if pLeg, pLegErr := tryFullBase(LegacyMasqueAPIBase, proxyDial); pLegErr == nil {
+			enrolled = pLeg
 			err = nil
 		}
 	}

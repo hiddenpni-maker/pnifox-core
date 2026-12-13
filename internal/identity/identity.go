@@ -162,12 +162,12 @@ func GenerateLocalKeyMaterial() (wgPrivB64, wgPubB64, masqueKeyPEM, masqueCertPE
 type DialContextFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
 var cloudflareAPIFallbackIPs = []string{
+	"104.24.4.6:443",
+	"104.18.0.6:443",
+	"162.159.137.105:443",
 	"162.159.192.1:443",
 	"162.159.193.1:443",
 	"162.159.195.1:443",
-	"162.159.196.1:443",
-	"162.159.192.8:443",
-	"162.159.193.8:443",
 	"104.16.80.230:443",
 	"104.17.143.163:443",
 }
@@ -204,7 +204,7 @@ func dialCloudflareAPITLS(ctx context.Context, network, addr string, fragCfg ant
 		host = addr
 	}
 	cleanHost := strings.TrimSpace(host)
-	isCloudflareAPI := strings.EqualFold(cleanHost, "api.cloudflareclient.com")
+	isCloudflareAPI := strings.EqualFold(cleanHost, "api.devices.cloudflare.com") || strings.EqualFold(cleanHost, "api.cloudflareclient.com")
 
 	var targets []string
 	if isCloudflareAPI {
