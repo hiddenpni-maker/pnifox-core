@@ -69,12 +69,15 @@ jobs:
           build_tar linux arm64 "" "" "android-arm64"
           build_tar linux arm 7 "" "android-armv7"
 
-          # Windows
+          # Windows (with official WHQL-signed wintun.dll for zero-setup TUN Mode)
           mkdir -p build/windows-amd64
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
             go build -tags PSIPHON_DISABLE_QUIC -trimpath -ldflags="-s -w" -o build/windows-amd64/pnifox-core.exe ./cmd/pnifox-core
-          cp LICENSE NOTICE TRADEMARK.md scripts/run-pnifox-core.bat scripts/run-pnifox-core-mim.bat scripts/run-pnifox-core-foreign.bat build/windows-amd64/
-          (cd build/windows-amd64 && zip -q ../../dist/pnifox-core-windows-amd64.zip pnifox-core.exe run-pnifox-core.bat run-pnifox-core-mim.bat run-pnifox-core-foreign.bat LICENSE NOTICE TRADEMARK.md)
+          curl -fsSL https://www.wintun.net/builds/wintun-0.14.1.zip -o /tmp/wintun.zip
+          unzip -q -o /tmp/wintun.zip -d /tmp/wintun
+          cp /tmp/wintun/wintun/bin/amd64/wintun.dll build/windows-amd64/
+          cp LICENSE NOTICE TRADEMARK.md scripts/run-pnifox-core.bat scripts/run-pnifox-core-mim.bat scripts/run-pnifox-core-foreign.bat scripts/run-pnifox-core-tun.bat build/windows-amd64/
+          (cd build/windows-amd64 && zip -q ../../dist/pnifox-core-windows-amd64.zip pnifox-core.exe wintun.dll run-pnifox-core.bat run-pnifox-core-mim.bat run-pnifox-core-foreign.bat run-pnifox-core-tun.bat LICENSE NOTICE TRADEMARK.md)
 
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -lh dist/

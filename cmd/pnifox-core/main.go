@@ -26,10 +26,11 @@ import (
 	"ir.pnifox/pnifox-core/internal/serviceprobe"
 	"ir.pnifox/pnifox-core/internal/socks"
 	"ir.pnifox/pnifox-core/internal/sysproxy"
+	"ir.pnifox/pnifox-core/internal/tun"
 	"ir.pnifox/pnifox-core/internal/tunnel"
 )
 
-const CoreVersion = "pnifox-core v0.9.0"
+const CoreVersion = "pnifox-core v1.0.0"
 
 type exitFlagList []string
 
@@ -102,16 +103,20 @@ func main() {
 	controlNegative := flag.String("control-negative", "", "Exit name used as negative control (e.g. Iran IP) in --mode check")
 	whyDomain := flag.String("domain", "", "Target domain or IP to inspect in --mode why")
 	controlBind := flag.String("control-bind", "", "Optional localhost authenticated HTTP control API (e.g. 127.0.0.1:10830) for /status and /override")
+	enableTUN := flag.Bool("tun", false, "Enable native Go Layer-3 TUN mode (captures all system TCP+UDP: games, Discord, Telegram; requires Admin/root)")
+	tunName := flag.String("tun-name", tun.DefaultName, "Virtual TUN network interface name")
+	tunMTU := flag.Int("tun-mtu", tun.DefaultMTU, "Virtual TUN network interface MTU")
 	flag.Parse()
 	if *interactiveFlag || strings.EqualFold(strings.TrimSpace(*mode), "interactive") {
 		fmt.Printf("\n=== %s — Interactive Menu ===\n", CoreVersion)
 		fmt.Println("  1) Fast Native MASQUE Proxy (127.0.0.1:10820, max speed + Iran bypass)")
 		fmt.Println("  2) Smart Clean Foreign-IP Proxy (MASQUE fast + Psiphon foreign IP for AI/sanctioned sites)")
 		fmt.Println("  3) Global Foreign-IP Proxy (ALL non-Iran traffic via foreign IP)")
-		fmt.Println("  4) Quick Connection & Foreign-IP Test (masque-test --foreign-ip)")
-		fmt.Println("  5) ISP DPI Auto-Pilot Diagnostic (autopilot)")
-		fmt.Println("  6) Exit")
-		fmt.Print("\nSelect option [1-6]: ")
+		fmt.Println("  4) Full-System TUN Mode (Games, Discord, Telegram, All Apps — requires Admin)")
+		fmt.Println("  5) Quick Connection & Foreign-IP Test (masque-test --foreign-ip)")
+		fmt.Println("  6) ISP DPI Auto-Pilot Diagnostic (autopilot)")
+		fmt.Println("  7) Exit")
+		fmt.Print("\nSelect option [1-7]: ")
 		sc := bufio.NewScanner(os.Stdin)
 		choice := ""
 		if sc.Scan() {
@@ -154,6 +159,22 @@ func main() {
 			}
 			askSysProxy()
 		case "4":
+			*mode = "proxy"
+			*nativeMasque = true
+			*enableTUN = true
+			*autoPilotOnStart = true
+			fmt.Print("Enable Foreign-IP exit for AI/sanctioned sites too? [Y/n]: ")
+			if sc.Scan() {
+				ans := strings.ToLower(strings.TrimSpace(sc.Text()))
+				if ans == "" || ans == "y" || ans == "yes" {
+					*foreignIP = true
+					fmt.Print("Country code (e.g. DE, NL, US, GB — Enter for Auto): ")
+					if sc.Scan() {
+						*countryCode = strings.ToUpper(strings.TrimSpace(sc.Text()))
+					}
+				}
+			}
+		case "5":
 			*mode = "masque-test"
 			*nativeMasque = true
 			*foreignIP = true
@@ -161,13 +182,13 @@ func main() {
 			if sc.Scan() {
 				*countryCode = strings.ToUpper(strings.TrimSpace(sc.Text()))
 			}
-		case "5":
+		case "6":
 			*mode = "autopilot"
 		default:
 			return
 		}
 	}
-	if (*enableMiM || *foreignIP) && !*nativeMasque {
+	if (*enableMiM || *foreignIP || *enableTUN) && !*nativeMasque {
 		*nativeMasque = true
 	}
 
@@ -700,8 +721,7 @@ func main() {
 			}
 			if smartRouter.Classify(addr) == router.LaneDirectIR {
 				directCount.Add(1)
-				d := &net.Dialer{Timeout: 5 * time.Second}
-				return d.DialContext(dctx, "udp", addr)
+				return dialer.DialContext(dctx, "udp", addr)
 			}
 			// Reject browser QUIC (UDP/443) when Clean Foreign Exit is active so Chrome/YouTube/AI
 			// fall back to TCP/443 over Opera/Psiphon Clean Exit (no WARP IR IP leak),
@@ -1070,6 +1090,28 @@ func main() {
 			}()
 		}
 
+		var tunEng *tun.Engine
+		if *enableTUN {
+			eng, tunErr := tun.Start(ctx, tun.Config{
+				Name:      strings.TrimSpace(*tunName),
+				MTU:       *tunMTU,
+				DialTCP:   smartDial,
+				DialUDP:   dialFastUDP,
+				SniffHost: true,
+				Logf:      log.Printf,
+			})
+			if tunErr != nil {
+				log.Fatalf("[-] TUN mode failed: %v", tunErr)
+			}
+			tunEng = eng
+			if ctrl := tunEng.DirectControl(); ctrl != nil {
+				dialer.Control = ctrl
+			}
+			defer func() {
+				_ = tunEng.Close()
+			}()
+		}
+
 		srv := &socks.Server{
 			BindAddr:   *bindAddr,
 			Dial:       smartDial,
@@ -1087,8 +1129,14 @@ func main() {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					log.Printf("[stats] lanes: fast=%d clean_exit=%d direct_ir=%d udp=%d",
-						fastCount.Load(), cleanCount.Load(), directCount.Load(), udpCount.Load())
+					if tunEng != nil {
+						tTCP, tUDP := tunEng.Stats()
+						log.Printf("[stats] lanes: fast=%d clean_exit=%d direct_ir=%d udp=%d | tun: tcp=%d udp=%d",
+							fastCount.Load(), cleanCount.Load(), directCount.Load(), udpCount.Load(), tTCP, tUDP)
+					} else {
+						log.Printf("[stats] lanes: fast=%d clean_exit=%d direct_ir=%d udp=%d",
+							fastCount.Load(), cleanCount.Load(), directCount.Load(), udpCount.Load())
+					}
 				}
 			}
 		}()
