@@ -26,8 +26,8 @@ func TestDefaultMiMIdentityPath(t *testing.T) {
 func TestDefaultMiMConfig(t *testing.T) {
 	id := &identity.Identity{DeviceID: "dev-1"}
 	cfg := DefaultMiMConfig(id, nil, "", "", nil)
-	if cfg.Transport != "h2" {
-		t.Fatalf("Transport = %q, want h2", cfg.Transport)
+	if cfg.Transport != "h3" {
+		t.Fatalf("Transport = %q, want h3", cfg.Transport)
 	}
 	if cfg.MTU != DefaultMiMMTU {
 		t.Fatalf("MTU = %d, want %d", cfg.MTU, DefaultMiMMTU)
@@ -35,8 +35,8 @@ func TestDefaultMiMConfig(t *testing.T) {
 	if cfg.SNI != identity.DefaultMasqueSNI {
 		t.Fatalf("SNI = %q, want %q", cfg.SNI, identity.DefaultMasqueSNI)
 	}
-	if cfg.FragConfig.Enabled {
-		t.Fatalf("FragConfig.Enabled should be false for inner MiM tunnel")
+	if cfg.STUNPreamble.Enabled {
+		t.Fatalf("STUNPreamble.Enabled should be false for inner MiM tunnel")
 	}
 	if cfg.Endpoint == "" {
 		t.Fatalf("Endpoint should default to non-empty Cloudflare MASQUE edge")

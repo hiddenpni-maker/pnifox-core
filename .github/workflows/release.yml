@@ -18,11 +18,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26'
       - name: Sync Go Modules
         run: go mod tidy
       - name: Run Go Unit Tests
-        run: go test -race -v ./...
+        run: go test -tags PSIPHON_DISABLE_QUIC -race -v ./...
 
   release:
     needs: test
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26'
       - name: Sync Go Modules
         run: go mod tidy
 
@@ -43,33 +43,38 @@ jobs:
           mkdir -p dist
 
           build_tar() {
-            local goos="$1" goarch="$2" goarm="$3" label="$4"
+            local goos="$1" goarch="$2" goarm="$3" gomips="$4" label="$5"
             local tmp="build/${label}"
             mkdir -p "$tmp"
-            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
-              go build -trimpath -ldflags="-s -w" -o "${tmp}/pnifox-core" ./cmd/pnifox-core
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" GOMIPS="$gomips" \
+              go build -tags PSIPHON_DISABLE_QUIC -trimpath -ldflags="-s -w" -o "${tmp}/pnifox-core" ./cmd/pnifox-core
             cp LICENSE NOTICE TRADEMARK.md "${tmp}/"
             tar -C "$tmp" -czf "dist/pnifox-core-${label}.tar.gz" pnifox-core LICENSE NOTICE TRADEMARK.md
           }
 
           # Linux
-          build_tar linux amd64 "" "linux-amd64"
-          build_tar linux arm64 "" "linux-arm64"
+          build_tar linux amd64 "" "" "linux-amd64"
+          build_tar linux arm64 "" "" "linux-arm64"
+          build_tar linux arm 7 "" "linux-armv7"
+
+          # OpenWrt / Routers (MIPS softfloat)
+          build_tar linux mipsle "" "softfloat" "openwrt-mipsle"
+          build_tar linux mips "" "softfloat" "openwrt-mips"
 
           # macOS
-          build_tar darwin amd64 "" "darwin-amd64"
-          build_tar darwin arm64 "" "darwin-arm64"
+          build_tar darwin amd64 "" "" "darwin-amd64"
+          build_tar darwin arm64 "" "" "darwin-arm64"
 
           # Android / Termux (pure-Go static binaries)
-          build_tar linux arm64 "" "android-arm64"
-          build_tar linux arm 7 "android-armv7"
+          build_tar linux arm64 "" "" "android-arm64"
+          build_tar linux arm 7 "" "android-armv7"
 
           # Windows
           mkdir -p build/windows-amd64
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
-            go build -trimpath -ldflags="-s -w" -o build/windows-amd64/pnifox-core.exe ./cmd/pnifox-core
-          cp LICENSE NOTICE TRADEMARK.md scripts/run-pnifox-core.bat scripts/run-pnifox-core-mim.bat build/windows-amd64/
-          (cd build/windows-amd64 && zip -q ../../dist/pnifox-core-windows-amd64.zip pnifox-core.exe run-pnifox-core.bat run-pnifox-core-mim.bat LICENSE NOTICE TRADEMARK.md)
+            go build -tags PSIPHON_DISABLE_QUIC -trimpath -ldflags="-s -w" -o build/windows-amd64/pnifox-core.exe ./cmd/pnifox-core
+          cp LICENSE NOTICE TRADEMARK.md scripts/run-pnifox-core.bat scripts/run-pnifox-core-mim.bat scripts/run-pnifox-core-foreign.bat build/windows-amd64/
+          (cd build/windows-amd64 && zip -q ../../dist/pnifox-core-windows-amd64.zip pnifox-core.exe run-pnifox-core.bat run-pnifox-core-mim.bat run-pnifox-core-foreign.bat LICENSE NOTICE TRADEMARK.md)
 
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -lh dist/

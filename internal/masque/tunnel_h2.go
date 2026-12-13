@@ -185,7 +185,7 @@ func ConnectH2(ctx context.Context, cfg Config) (*TunnelH2, error) {
 	hEnc := hpack.NewEncoder(&hdrBuf)
 	for _, hf := range []hpack.HeaderField{
 		{Name: ":method", Value: "CONNECT"},
-		{Name: ":protocol", Value: "cf-connect-ip"},
+		{Name: ":protocol", Value: "connect-ip"},
 		{Name: ":scheme", Value: "https"},
 		{Name: ":authority", Value: DefaultConnectIPHost},
 		{Name: ":path", Value: "/"},

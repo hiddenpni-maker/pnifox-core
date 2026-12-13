@@ -1,15 +1,16 @@
-﻿# Binaries & build outputs
+# Binaries & build outputs
 /pnifox-core
-/pnifox-core.exe
+pnifox-core.exe
 dist/
 build/
 *.apk
 *.zip
 *.tar.gz
 
-# Runtime WARP/MASQUE identity & local state (never commit private keys!)
+# Runtime WARP/MASQUE identity, gateway cache & Psiphon datastore (never commit private keys or caches!)
 *.json
 !internal/serviceprobe/*.json
+pnifox-psiphon-cache/
 *.toml
 *.log
 
