@@ -2,7 +2,11 @@
 
 **A standalone, zero-server, pure-Go censorship-circumvention core combining Native Cloudflare WARP MASQUE (HTTP/3 + STUN & Gateway Cache), Embedded Psiphon Clean Foreign-IP Exit, ISP DPI Auto-Pilot, Auto Windows System Proxy, and a 3-Lane Smart Router.**
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
+[[https://img.shields.io/github/v/release/hiddenpni-maker/pnifox-core?label=Release&color=brightgreen]](https://github.com/hiddenpni-maker/pnifox-core/releases/latest)
+[[https://github.com/hiddenpni-maker/pnifox-core/actions/workflows/release.yml/badge.svg]](https://github.com/hiddenpni-maker/pnifox-core/actions/workflows/release.yml)
+[[https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white]](https://go.dev/)
+[[https://img.shields.io/badge/License-AGPL%20v3-blue.svg]](./LICENSE)
+[[https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android%20%7C%20OpenWrt-informational]](https://github.com/hiddenpni-maker/pnifox-core/releases/latest)
 
 [English](#features) | [راهنمای فارسی](#راهنمای-فارسی)
 
