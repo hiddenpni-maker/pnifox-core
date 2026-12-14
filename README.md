@@ -11,7 +11,7 @@
   <a href="https://github.com/hiddenpni-maker/pnifox-core/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/hiddenpni-maker/pnifox-core/release.yml?style=for-the-badge&amp;label=Build" alt="Build Status" /></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.26-00ADD8?style=for-the-badge&amp;logo=go&amp;logoColor=white" alt="Go 1.26" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-3B82F6?style=for-the-badge" alt="AGPL-3.0" /></a>
-  <a href="https://github.com/hiddenpni-maker/pni-vpn"><img src="https://img.shields.io/badge/GUI_Client-pnifox_v3.0-FF6B2B?style=for-the-badge" alt="pnifox Client" /></a>
+  <a href="https://github.com/hiddenpni-maker/pnifox"><img src="https://img.shields.io/badge/GUI_Client-pnifox_v3.0-FF6B2B?style=for-the-badge" alt="pnifox Client" /></a>
   <a href="https://t.me/otaqe_pni"><img src="https://img.shields.io/badge/Telegram-%40otaqe__pni-26A5E4?style=for-the-badge&amp;logo=telegram&amp;logoColor=white" alt="Telegram" /></a>
 </p>
 
@@ -38,7 +38,7 @@
 </div>
 
 <p align="center">
-  <strong>Zero-server, single-binary censorship circumvention engine</strong> built around pure Go (<code>gVisor</code> TUN + <code>quic-go</code> MASQUE H3/STUN + embedded <code>psiphon-tunnel-core</code>), powering <a href="https://github.com/hiddenpni-maker/pni-vpn"><strong>pnifox (<code>pni-vpn</code>)</strong></a> and usable standalone on desktops, servers, Android/Termux, and OpenWrt routers.
+  <strong>Zero-server, single-binary censorship circumvention engine</strong> built around pure Go (<code>gVisor</code> TUN + <code>quic-go</code> MASQUE H3/STUN + embedded <code>psiphon-tunnel-core</code>), powering <a href="https://github.com/hiddenpni-maker/pnifox"><strong>pnifox</strong></a> and usable standalone on desktops, servers, Android/Termux, and OpenWrt routers.
 </p>
 
 <p align="center">
@@ -169,7 +169,7 @@ Third-party GUI clients and services integrating `pnifox-core` must preserve `LI
 
 ## 🇮🇷 راهنمای فارسی (`v1.0.1`)
 
-**`pnifox-core v1.0.1`** هستهٔ مستقل، بدون نیاز به سرور و متن‌باز پروژهٔ [**PNIFOX**](https://github.com/hiddenpni-maker/pni-vpn) نوشته‌شده با زبان **Go 1.26** است که در قالب یک باینری سبک، **TUN Mode بومی** (`gVisor` + `WinTUN` / `Linux TUN` با بستن تمیز نیمه‌بسته TCP و حذف لوپ UDP روی ساب‌نت TUN)، تونل بومی **Cloudflare WARP MASQUE (HTTP/3 + STUN و کش گیت‌وی زیر ۱ ثانیه)**، **خروجی آی‌پی تمیز خارجی با Psiphon داخلی (برای ChatGPT، Gemini و سایت‌های تحریمی با انتخاب کشور)**، **پروکسی خودکار ویندوز بدون نیاز به ادمین**، **Auto-Pilot ضد DPI**، **SOCKS5 UDP** و **روتر هوشمند ۳-مسیره (بایپس بدون لوپ ایران)** را یکجا ارائه می‌دهد.
+**`pnifox-core v1.0.1`** هستهٔ مستقل، بدون نیاز به سرور و متن‌باز پروژهٔ [**PNIFOX**](https://github.com/hiddenpni-maker/pnifox) نوشته‌شده با زبان **Go 1.26** است که در قالب یک باینری سبک، **TUN Mode بومی** (`gVisor` + `WinTUN` / `Linux TUN` با بستن تمیز نیمه‌بسته TCP و حذف لوپ UDP روی ساب‌نت TUN)، تونل بومی **Cloudflare WARP MASQUE (HTTP/3 + STUN و کش گیت‌وی زیر ۱ ثانیه)**، **خروجی آی‌پی تمیز خارجی با Psiphon داخلی (برای ChatGPT، Gemini و سایت‌های تحریمی با انتخاب کشور)**، **پروکسی خودکار ویندوز بدون نیاز به ادمین**، **Auto-Pilot ضد DPI**، **SOCKS5 UDP** و **روتر هوشمند ۳-مسیره (بایپس بدون لوپ ایران)** را یکجا ارائه می‌دهد.
 
 ### اجرای سریع در ویندوز (پیشنهادی)
 فایل [`pnifox-core-windows-amd64.zip`](https://github.com/hiddenpni-maker/pnifox-core/releases/latest/download/pnifox-core-windows-amd64.zip) را از بخش **Releases** دانلود و اکسترکت کنید (فایل رسمی `wintun.dll` داخل زیپ موجود است):
@@ -193,7 +193,7 @@ pnifox-core --mode interactive
 این هسته تحت لایسنس **AGPL-3.0** منتشر شده است. استفاده از آن در کلاینت‌های گرافیکی، روترهای OpenWrt، اسکریپت‌ها و پروژه‌های متن‌باز با **حفظ فایل‌های `LICENSE` و `NOTICE`** و **ذکر نام PNIFOX Core** کاملاً آزاد است (برای جزئیات برند و نام تجاری، [`TRADEMARK.md`](./TRADEMARK.md) را ببینید).
 
 <div align="center">
-  <a href="https://github.com/hiddenpni-maker/pni-vpn">
-    <img src=".github/assets/core-footer.svg" alt="pnifox-core Footer" width="100%" />
+  <a href="https://github.com/hiddenpni-maker/pnifox">
+    <img src=".github/assets/core-footer.svg?v=2" alt="pnifox-core Footer" width="100%" />
   </a>
 </div>
